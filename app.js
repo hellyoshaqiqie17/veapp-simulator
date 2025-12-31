@@ -37,11 +37,14 @@ let routeLayer;
 let currentRoute = [];
 let currentRouteIndex = 0;
 let isRunning = false;
+let isPaused = false; // New: pause state for engine control
 let animationFrame;
 let vehicleData = null;
 let allVehicles = {}; // Store all vehicles
 let selectedVehicleKey = null; // Currently selected vehicle key
 let simulationSpeed = 50; // km/h
+let engineListener = null; // Firebase listener for isEngineOn
+let engineActionTimeout = null; // Timeout for delayed actions
 
 // DOM Elements
 const startBtn = document.getElementById('startBtn');
@@ -252,6 +255,109 @@ async function updateVehiclePosition(lat, lng) {
         console.error('Update Error:', error);
         log(`Update error: ${error.message}`, 'error');
     }
+}
+
+// ==========================================
+// ENGINE STATE LISTENER
+// ==========================================
+// Listen for isEngineOn changes from Firebase and pause/resume accordingly
+// When isEngineOn = true -> pause after 2 seconds
+// When isEngineOn = false -> resume after 10 seconds
+
+function setupEngineListener() {
+    const path = getVehiclePath();
+    if (!path) return;
+    
+    // Remove existing listener if any
+    if (engineListener) {
+        database.ref(path + '/isEngineOn').off('value', engineListener);
+    }
+    
+    log('Engine listener started - monitoring isEngineOn', 'info');
+    
+    // Listen for changes to isEngineOn
+    engineListener = database.ref(path + '/isEngineOn').on('value', (snapshot) => {
+        const isEngineOn = snapshot.val();
+        
+        console.log(`isEngineOn changed to: ${isEngineOn}`);
+        
+        // Clear any pending timeout
+        if (engineActionTimeout) {
+            clearTimeout(engineActionTimeout);
+            engineActionTimeout = null;
+        }
+        
+        if (isEngineOn === true) {
+            // Engine turned ON -> Pause simulation after 2 seconds
+            log(`Engine ON detected - will pause in 2 seconds`, 'warning');
+            
+            engineActionTimeout = setTimeout(() => {
+                if (isRunning && !isPaused) {
+                    pauseSimulation();
+                    log('Simulation PAUSED (Engine ON)', 'warning');
+                }
+            }, 2000); // 2 seconds delay
+            
+        } else if (isEngineOn === false) {
+            // Engine turned OFF -> Resume simulation after 10 seconds
+            log(`Engine OFF detected - will resume in 10 seconds`, 'info');
+            
+            engineActionTimeout = setTimeout(() => {
+                if (isRunning && isPaused) {
+                    resumeSimulation();
+                    log('Simulation RESUMED (Engine OFF)', 'success');
+                }
+            }, 10000); // 10 seconds delay
+        }
+    });
+}
+
+function removeEngineListener() {
+    const path = getVehiclePath();
+    if (path && engineListener) {
+        database.ref(path + '/isEngineOn').off('value', engineListener);
+        engineListener = null;
+        log('Engine listener stopped', 'info');
+    }
+    
+    // Clear any pending timeout
+    if (engineActionTimeout) {
+        clearTimeout(engineActionTimeout);
+        engineActionTimeout = null;
+    }
+}
+
+function pauseSimulation() {
+    if (!isRunning || isPaused) return;
+    
+    isPaused = true;
+    stopAnimationLoop();
+    
+    // Update UI
+    simStatus.textContent = 'Paused';
+    simStatus.classList.remove('running');
+    simStatus.classList.add('paused');
+    statusIndicator.classList.remove('active');
+    statusIndicator.classList.add('paused');
+    
+    log('Vehicle movement paused', 'warning');
+}
+
+function resumeSimulation() {
+    if (!isRunning || !isPaused) return;
+    
+    isPaused = false;
+    lastAnimationTime = performance.now();
+    startAnimationLoop();
+    
+    // Update UI
+    simStatus.textContent = 'Running';
+    simStatus.classList.add('running');
+    simStatus.classList.remove('paused');
+    statusIndicator.classList.add('active');
+    statusIndicator.classList.remove('paused');
+    
+    log('Vehicle movement resumed', 'success');
 }
 
 // ==========================================
@@ -558,6 +664,7 @@ async function startSimulation() {
     }
     
     isRunning = true;
+    isPaused = false;
     updateCounter = 0;
     startBtn.disabled = true;
     stopBtn.disabled = false;
@@ -569,16 +676,17 @@ async function startSimulation() {
     log(`Simulation started for ${vehicleData.name}`, 'success');
     log(`Updating Firebase path: ${path}`, 'info');
     
-    // Update engine status in Firebase
+    // Update status in Firebase (don't set isEngineOn - let external control handle it)
     try {
         await database.ref(path).update({
-            isEngineOn: true,
             status: 'online'
         });
-        log('Engine status updated to ON', 'success');
     } catch (error) {
-        log(`Failed to update engine status: ${error.message}`, 'error');
+        log(`Failed to update status: ${error.message}`, 'error');
     }
+    
+    // Setup engine listener to monitor isEngineOn changes
+    setupEngineListener();
     
     // Start first route
     const routeReady = await startNewRoute();
@@ -590,12 +698,18 @@ async function startSimulation() {
 
 function stopSimulation() {
     isRunning = false;
+    isPaused = false;
     startBtn.disabled = false;
     stopBtn.disabled = true;
     vehicleSelect.disabled = false; // Re-enable vehicle selection
     statusIndicator.classList.remove('active');
+    statusIndicator.classList.remove('paused');
     simStatus.textContent = 'Stopped';
     simStatus.classList.remove('running');
+    simStatus.classList.remove('paused');
+    
+    // Remove engine listener
+    removeEngineListener();
     
     // Stop animation loop
     stopAnimationLoop();
@@ -604,13 +718,12 @@ function stopSimulation() {
         cancelAnimationFrame(animationFrame);
     }
     
-    // Update engine status in Firebase
+    // Update status in Firebase
     const path = getVehiclePath();
     if (path) {
         database.ref(path).update({
-            isEngineOn: false
+            status: 'offline'
         });
-        log('Engine status updated to OFF', 'info');
     }
     
     log('Simulation stopped', 'warning');

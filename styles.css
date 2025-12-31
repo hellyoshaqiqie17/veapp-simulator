@@ -162,6 +162,17 @@ body {
     color: #22c55e;
 }
 
+.status-badge.paused {
+    background: rgba(245, 158, 11, 0.2);
+    color: #f59e0b;
+}
+
+.status-indicator.paused {
+    background: #f59e0b;
+    box-shadow: 0 0 10px #f59e0b;
+    animation: pulse 1s infinite;
+}
+
 /* Speed Control */
 .speed-control {
     margin-bottom: 16px;
