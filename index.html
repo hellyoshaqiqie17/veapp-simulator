@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Movement Simulator</title>
+    
+    <!-- Mapbox GL JS -->
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.0.1/mapbox-gl.css" rel="stylesheet" />
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="map"></div>
+    
+    <!-- Control Panel -->
+    <div class="control-panel">
+        <div class="panel-header">
+            <div class="status-indicator" id="statusIndicator"></div>
+            <h2>Vehicle Simulator</h2>
+        </div>
+        
+        <div class="vehicle-selector">
+            <label for="vehicleSelect">Select Vehicle:</label>
+            <select id="vehicleSelect" disabled>
+                <option value="">Loading vehicles...</option>
+            </select>
+        </div>
+        
+        <div class="vehicle-info">
+            <div class="info-row">
+                <span class="label">Vehicle:</span>
+                <span class="value" id="vehicleName">-</span>
+            </div>
+            <div class="info-row">
+                <span class="label">Plate:</span>
+                <span class="value" id="plateNumber">-</span>
+            </div>
+            <div class="info-row">
+                <span class="label">Firebase Path:</span>
+                <span class="value path-badge" id="firebasePath">-</span>
+            </div>
+            <div class="info-row">
+                <span class="label">Latitude:</span>
+                <span class="value" id="currentLat">-</span>
+            </div>
+            <div class="info-row">
+                <span class="label">Longitude:</span>
+                <span class="value" id="currentLng">-</span>
+            </div>
+            <div class="info-row">
+                <span class="label">Status:</span>
+                <span class="value status-badge" id="simStatus">Stopped</span>
+            </div>
+        </div>
+        
+        <div class="speed-control">
+            <label for="speedRange">Speed: <span id="speedValue">50</span> km/h</label>
+            <input type="range" id="speedRange" min="10" max="120" value="50">
+        </div>
+        
+        <div class="button-group">
+            <button class="btn btn-start" id="startBtn">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                Start
+            </button>
+            <button class="btn btn-stop" id="stopBtn" disabled>
+                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>
+                Stop
+            </button>
+        </div>
+        
+        <div class="route-info" id="routeInfo">
+            <div class="info-row">
+                <span class="label">Distance:</span>
+                <span class="value" id="routeDistance">-</span>
+            </div>
+            <div class="info-row">
+                <span class="label">Progress:</span>
+                <span class="value" id="routeProgress">-</span>
+            </div>
+        </div>
+        
+        <div class="log-container">
+            <h3>Activity Log</h3>
+            <div class="log" id="activityLog"></div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
